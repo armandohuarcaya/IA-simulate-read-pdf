@@ -132,6 +132,49 @@ const ODS_DATA = [
 ];
 
 // =========================================================================
+// DATOS: 6 DIMENSIONES DE GESTIÓN INSTITUCIONAL
+// Basadas en el marco de planificación, seguimiento y rendición
+// de cuentas de programas y proyectos de desarrollo.
+// =========================================================================
+const DIMENSIONES = [
+    { id: 'normativo',       nombre: 'Normativo-estratégica', abrev: 'Normativa',  icono: '📋', color: '#1a73e8' },
+    { id: 'gobernanza',      nombre: 'Gobernanza y coordinación', abrev: 'Gobernanza', icono: '🤝', color: '#9334e6' },
+    { id: 'implementacion',  nombre: 'Implementación',          abrev: 'Implement.', icono: '⚙️', color: '#34a853' },
+    { id: 'medicion',        nombre: 'Medición y seguimiento',  abrev: 'Medición',   icono: '📊', color: '#f9ab00' },
+    { id: 'financiamiento',  nombre: 'Financiamiento',          abrev: 'Financiam.', icono: '💰', color: '#e37400' },
+    { id: 'rendicion',       nombre: 'Rendición de cuentas',    abrev: 'Rendición',  icono: '🔍', color: '#c5221f' }
+];
+
+const DIM_IDS = DIMENSIONES.map(d => d.id);
+
+// Perfil de cada ODS: probabilidad (0-100%) de encontrar evidencia
+// en cada dimensión de gestión institucional.
+// Estos valores representan qué tan probable es que un documento
+// que aborda este ODS contenga evidencia concreta para cada dimensión.
+// D1 = Normativo-estratégica  |  D2 = Gobernanza
+// D3 = Implementación         |  D4 = Medición y seguimiento
+// D5 = Financiamiento         |  D6 = Rendición de cuentas
+const ODS_DIMENSION_PROFILES = {
+    1:  { normativo: 65, gobernanza: 35, implementacion: 60, medicion: 45, financiamiento: 55, rendicion: 25 },
+    2:  { normativo: 60, gobernanza: 30, implementacion: 65, medicion: 40, financiamiento: 50, rendicion: 20 },
+    3:  { normativo: 70, gobernanza: 40, implementacion: 60, medicion: 70, financiamiento: 55, rendicion: 30 },
+    4:  { normativo: 75, gobernanza: 35, implementacion: 65, medicion: 65, financiamiento: 50, rendicion: 25 },
+    5:  { normativo: 70, gobernanza: 45, implementacion: 45, medicion: 50, financiamiento: 35, rendicion: 30 },
+    6:  { normativo: 60, gobernanza: 40, implementacion: 75, medicion: 50, financiamiento: 65, rendicion: 25 },
+    7:  { normativo: 65, gobernanza: 35, implementacion: 75, medicion: 45, financiamiento: 70, rendicion: 20 },
+    8:  { normativo: 65, gobernanza: 35, implementacion: 55, medicion: 45, financiamiento: 70, rendicion: 25 },
+    9:  { normativo: 65, gobernanza: 30, implementacion: 75, medicion: 45, financiamiento: 75, rendicion: 20 },
+    10: { normativo: 65, gobernanza: 40, implementacion: 45, medicion: 50, financiamiento: 45, rendicion: 25 },
+    11: { normativo: 70, gobernanza: 55, implementacion: 75, medicion: 50, financiamiento: 60, rendicion: 30 },
+    12: { normativo: 60, gobernanza: 30, implementacion: 55, medicion: 50, financiamiento: 50, rendicion: 25 },
+    13: { normativo: 80, gobernanza: 50, implementacion: 60, medicion: 70, financiamiento: 60, rendicion: 40 },
+    14: { normativo: 60, gobernanza: 35, implementacion: 55, medicion: 45, financiamiento: 50, rendicion: 20 },
+    15: { normativo: 65, gobernanza: 40, implementacion: 60, medicion: 50, financiamiento: 50, rendicion: 25 },
+    16: { normativo: 85, gobernanza: 70, implementacion: 45, medicion: 60, financiamiento: 40, rendicion: 80 },
+    17: { normativo: 80, gobernanza: 70, implementacion: 40, medicion: 45, financiamiento: 65, rendicion: 55 }
+};
+
+// =========================================================================
 // ESTADO DE LA APLICACIÓN
 // =========================================================================
 const state = {
@@ -170,6 +213,9 @@ const dom = {
     docChars: $('#doc-chars'),
     odsHeader: $('.ods-results-header'),
     odsGrid: $('.ods-grid'),
+    dimSummary: $('.dim-summary'),
+    dimSummaryGrid: $('.dim-summary-grid'),
+    dimSummaryText: $('.dim-summary-text'),
     newAnalysisBtn: $('.btn-new-analysis'),
     newAnalysisWrap: $('.new-analysis-wrap'),
     footer: $('.footer')
@@ -204,28 +250,81 @@ function mapToThreshold(score) {
 }
 
 // =========================================================================
+// GENERAR SCORES DE DIMENSIÓN PARA UN ODS (BINARIO: 0 o 1)
+// Cada dimensión se evalúa como: ¿hay evidencia SÍ o NO?
+// Se lanza un dado contra la probabilidad base del perfil.
+// =========================================================================
+function generateDimensionScores(odsId) {
+    const profile = ODS_DIMENSION_PROFILES[odsId];
+    if (!profile) {
+        const result = {};
+        DIM_IDS.forEach(dimId => { result[dimId] = 0; });
+        return result;
+    }
+
+    const scores = {};
+
+    DIM_IDS.forEach(dimId => {
+        const probability = profile[dimId]; // 0-100 (% de probabilidad)
+        // Tirar dado: si el número aleatorio es menor a la probabilidad,
+        // hay evidencia (1), sino no hay (0)
+        scores[dimId] = Math.random() * 100 < probability ? 1 : 0;
+    });
+
+    return scores;
+}
+
+// =========================================================================
+// GENERAR RESUMEN AGREGADO DE DIMENSIONES
+// =========================================================================
+function computeDimensionSummary(resultados) {
+    const summary = {};
+    DIM_IDS.forEach(dimId => {
+        let total = 0, count = 0;
+        resultados.forEach(ods => {
+            if (ods.dimensiones && ods.dimensiones[dimId] !== undefined) {
+                total += ods.dimensiones[dimId];
+                count++;
+            }
+        });
+        summary[dimId] = count > 0 ? Math.round((total / count) * 1000) / 1000 : 0;
+    });
+
+    // Encontrar dimensión más fuerte y más débil
+    let maxDim = DIM_IDS[0], minDim = DIM_IDS[0];
+    DIM_IDS.forEach(dimId => {
+        if (summary[dimId] > summary[maxDim]) maxDim = dimId;
+        if (summary[dimId] < summary[minDim]) minDim = dimId;
+    });
+
+    const dimMax = DIMENSIONES.find(d => d.id === maxDim);
+    const dimMin = DIMENSIONES.find(d => d.id === minDim);
+
+    // Generar texto de resumen de dimensiones
+    const maxPct = Math.round(summary[maxDim] * 100);
+    const minPct = Math.round(summary[minDim] * 100);
+    const texto = (
+        `El análisis por dimensiones revela un enfoque predominantemente ` +
+        `**${dimMax.icono} ${dimMax.nombre}** (${maxPct}% de coincidencia promedio), ` +
+        `mientras que la dimensión con menor presencia es ` +
+        `**${dimMin.icono} ${dimMin.nombre}** (${minPct}%).`
+    );
+
+    return { detalle: summary, dimension_max: maxDim, dimension_min: minDim, texto };
+}
+
+// =========================================================================
 // GENERAR RESULTADOS SIMULADOS
 // =========================================================================
 function generateSimulatedResults(fileName, fileSize) {
-    // Generar scores realistas: algunos altos, otros medios, otros bajos
     const resultados = ODS_DATA.map(ods => {
-        // Score base con distribución realista
-        let scoreFinal;
-        const rand = Math.random();
+        // Generar scores por dimensión (binario: 0 o 1 por cada una)
+        const dimensiones = generateDimensionScores(ods.id);
 
-        if (rand < 0.15) {
-            // 15% de ODS tendrán scores altos (75-100%)
-            scoreFinal = 0.75 + Math.random() * 0.25;
-        } else if (rand < 0.40) {
-            // 25% tendrán scores medios-altos (50-75%)
-            scoreFinal = 0.50 + Math.random() * 0.25;
-        } else if (rand < 0.70) {
-            // 30% tendrán scores medios (25-50%)
-            scoreFinal = 0.25 + Math.random() * 0.25;
-        } else {
-            // 30% tendrán scores bajos (0-25%)
-            scoreFinal = Math.random() * 0.25;
-        }
+        // Score = dimensiones cumplidas / 6
+        const dimValues = Object.values(dimensiones);
+        const dimSum = dimValues.reduce((a, b) => a + b, 0);
+        const scoreFinal = dimSum / 6;
 
         const porcentaje = Math.round(scoreFinal * 1000) / 10;
         const umbral = mapToThreshold(scoreFinal);
@@ -239,7 +338,9 @@ function generateSimulatedResults(fileName, fileSize) {
             score_final: Math.round(scoreFinal * 10000) / 10000,
             porcentaje: porcentaje,
             umbral: umbral,
-            mencionado: mencionado
+            mencionado: mencionado,
+            dimensiones: dimensiones,  // { normativo: 1, gobernanza: 0, ... }
+            dimensiones_cumplidas: dimSum
         };
     });
 
@@ -247,15 +348,19 @@ function generateSimulatedResults(fileName, fileSize) {
     resultados.sort((a, b) => a.score_final - b.score_final);
 
     const totalMencionados = resultados.filter(r => r.mencionado).length;
-    const masRelevante = resultados[0];
+    const masRelevante = resultados[resultados.length - 1]; // el último es el más alto
     const palabrasSimuladas = Math.floor(800 + Math.random() * 3200);
     const caracteresSimulados = Math.floor(palabrasSimuladas * 5.5);
+
+    // Calcular resumen de dimensiones
+    const resumenDim = computeDimensionSummary(resultados);
 
     return {
         total_mencionados: totalMencionados,
         ods_mas_relevante: masRelevante.nombre,
         score_mas_alto: masRelevante.score_final,
         detalle_por_ods: resultados,
+        resumen_dimensiones: resumenDim,
         documento: {
             nombre_original: fileName,
             tamaño_kb: Math.round(fileSize / 1024 * 10) / 10,
@@ -330,6 +435,51 @@ async function runSimulatedAnalysis() {
 }
 
 // =========================================================================
+// MOSTRAR RESUMEN DE DIMENSIONES
+// =========================================================================
+function displayDimensionSummary(resumenDim) {
+    if (!resumenDim) return;
+
+    dom.dimSummaryGrid.innerHTML = '';
+
+    DIMENSIONES.forEach(dim => {
+        const score = resumenDim.detalle[dim.id] || 0;
+        const pct = Math.round(score * 100);
+        const isMax = dim.id === resumenDim.dimension_max;
+        const isMin = dim.id === resumenDim.dimension_min;
+
+        const item = document.createElement('div');
+        item.className = 'dim-summary-item';
+        if (isMax) item.classList.add('dim-max');
+        if (isMin) item.classList.add('dim-min');
+
+        item.innerHTML = `
+            <div class="dim-summary-header">
+                <span class="dim-summary-icon">${dim.icono}</span>
+                <span class="dim-summary-name">${dim.nombre}</span>
+                <span class="dim-summary-pct">${pct}%</span>
+                ${isMax ? '<span class="dim-summary-tag dim-tag-max">⬆ Mayor</span>' : ''}
+                ${isMin ? '<span class="dim-summary-tag dim-tag-min">⬇ Menor</span>' : ''}
+            </div>
+            <div class="dim-summary-track">
+                <div class="dim-summary-fill" style="width: 0%; background: ${dim.color}"></div>
+            </div>
+        `;
+
+        dom.dimSummaryGrid.appendChild(item);
+
+        // Animar barra
+        setTimeout(() => {
+            const fill = item.querySelector('.dim-summary-fill');
+            if (fill) fill.style.width = `${pct}%`;
+        }, 100 + DIMENSIONES.indexOf(dim) * 80);
+    });
+
+    dom.dimSummaryText.innerHTML = resumenDim.texto;
+    dom.dimSummary.classList.add('show');
+}
+
+// =========================================================================
 // MOSTRAR RESULTADOS
 // =========================================================================
 function displayResults(data) {
@@ -350,6 +500,9 @@ function displayResults(data) {
     dom.docWords.textContent = formatNumber(doc.palabras_extraidas);
     dom.docChars.textContent = formatNumber(doc.caracteres_extraidos);
     dom.docInfo.classList.add('show');
+
+    // Dimension Summary
+    displayDimensionSummary(data.resumen_dimensiones);
 
     // ODS header
     dom.odsHeader.classList.add('show');
@@ -374,30 +527,49 @@ function displayResults(data) {
 }
 
 // =========================================================================
+// CREAR CHECKBOX DE DIMENSIÓN PARA UN ODS
+// Muestra ✅ si hay evidencia, ⬜ si no la hay
+// =========================================================================
+function createDimensionChecksHTML(dimensiones) {
+    if (!dimensiones) return '';
+
+    let html = '<div class="dims-bar">';
+    DIMENSIONES.forEach(dim => {
+        const tieneEvidencia = dimensiones[dim.id] === 1;
+        html += `
+            <div class="dim-check ${tieneEvidencia ? 'check-on' : 'check-off'}"
+                 title="${tieneEvidencia ? '✅' : '⬜'} D${DIMENSIONES.indexOf(dim)+1}. ${dim.abrev}">
+                <span class="dim-icon">${tieneEvidencia ? '✅' : '⬜'}</span>
+                <span class="dim-check-label">${dim.abrev}</span>
+            </div>`;
+    });
+    html += '</div>';
+    return html;
+}
+
+// =========================================================================
+// OBTENER TEXTO DE COMPROMISO INSTITUCIONAL
+// =========================================================================
+function getCompromisoLabel(dimCumplidas) {
+    switch (dimCumplidas) {
+        case 6: return { texto: '🔥 Compromiso Total',      clase: 'l100', pct: 100 };
+        case 5: return { texto: '🧡 Compromiso Muy Alto',   clase: 'l100', pct: 83 };
+        case 4: return { texto: '🟡 Compromiso Alto',       clase: 'l75',  pct: 67 };
+        case 3: return { texto: '💛 Compromiso Medio',       clase: 'l50',  pct: 50 };
+        case 2: return { texto: '💚 Compromiso Bajo',        clase: 'l25',  pct: 33 };
+        case 1: return { texto: '🟢 Compromiso Mínimo',      clase: 'l25',  pct: 17 };
+        default: return { texto: '⚪ Sin compromiso',        clase: 'l0',   pct: 0 };
+    }
+}
+
+// =========================================================================
 // CREAR TARJETA ODS
 // =========================================================================
 function createODSCard(ods) {
-    const { umbral, porcentaje, mencionado } = ods;
+    const { umbral, porcentaje, mencionado, dimensiones, dimensiones_cumplidas } = ods;
 
-    // Determinar nivel visual
-    let levelClass, badgeText;
-    if (umbral >= 100) {
-        levelClass = 'l100';
-        badgeText = '🔥 Eje central';
-    } else if (umbral >= 75) {
-        levelClass = 'l75';
-        badgeText = '🟡 Profundizado';
-    } else if (umbral >= 50) {
-        levelClass = 'l50';
-        badgeText = '💚 Desarrollado';
-    } else if (umbral >= 25) {
-        levelClass = 'l25';
-        badgeText = '🟢 Mencionado';
-    } else {
-        levelClass = 'l0';
-        badgeText = '⚪ No detectado';
-    }
-
+    // Determinar nivel de compromiso institucional
+    const compromiso = getCompromisoLabel(dimensiones_cumplidas || 0);
     const scoreClass = mencionado ? 'active' : 'inactive';
     const progressPct = Math.min(porcentaje, 100);
 
@@ -408,8 +580,10 @@ function createODSCard(ods) {
     else if (umbral > 75) progressClass = 'p100';
 
     const noMentionHTML = !mencionado
-        ? '<div class="ods-no-mention">No se detectaron menciones significativas</div>'
+        ? '<div class="ods-no-mention">No se detectó compromiso institucional</div>'
         : '';
+
+    const dimChecksHTML = createDimensionChecksHTML(dimensiones);
 
     const card = document.createElement('div');
     card.className = 'ods-card';
@@ -417,21 +591,23 @@ function createODSCard(ods) {
     card.innerHTML = `
         <div class="ods-header">
             <span class="ods-badge">${ods.numero}</span>
-            <span class="ods-level ${levelClass}">${badgeText}</span>
+            <span class="ods-level ${compromiso.clase}">${compromiso.texto}</span>
         </div>
         <div class="ods-name">${ods.nombre}</div>
         <div class="ods-score-row">
-            <span class="ods-score-label">Coincidencia</span>
-            <span class="ods-score-value ${scoreClass}">${porcentaje.toFixed(1)}%</span>
+            <span class="ods-score-label">Nivel de compromiso</span>
+            <span class="ods-score-value ${scoreClass}">${dimensiones_cumplidas || 0}/6</span>
         </div>
         <div class="ods-progress">
             <div class="ods-progress-fill ${progressClass}"
                  style="width: 0%"></div>
         </div>
+        <div class="dims-label">Evidencias por dimensión de gestión:</div>
+        ${dimChecksHTML}
         ${noMentionHTML}
     `;
 
-    // Animar barra de progreso después de un pequeño delay
+    // Animar barra de progreso principal
     setTimeout(() => {
         const fill = card.querySelector('.ods-progress-fill');
         if (fill) fill.style.width = `${progressPct}%`;
@@ -446,6 +622,7 @@ function createODSCard(ods) {
 function hideResults() {
     dom.summaryCard.classList.remove('show');
     dom.docInfo.classList.remove('show');
+    dom.dimSummary.classList.remove('show');
     dom.odsHeader.classList.remove('show');
     dom.odsGrid.classList.remove('show');
     dom.newAnalysisWrap.classList.remove('show');
